@@ -1,0 +1,107 @@
+diff --git a/projects/fmcomms2/zed/system_bd.tcl b/projects/fmcomms2/zed/system_bd.tcl
+index 715cfd1..9354a88 100644
+--- a/projects/fmcomms2/zed/system_bd.tcl
++++ b/projects/fmcomms2/zed/system_bd.tcl
+@@ -17,3 +17,51 @@ sysid_gen_sys_init_file
+ ad_ip_parameter axi_ad9361 CONFIG.ADC_INIT_DELAY 23
+ 
+ ad_ip_parameter axi_ad9361 CONFIG.TDD_DISABLE 1
++
++# ---- bs_ctrl_trig: switch-control bits from the TX sample LSBs, DDR out on XADC J2;
++# ---- the DMA stream only advances during a run that a trigger on PMOD JB2 starts.
++add_files -norecurse [file normalize "bs_edet.v"]
++add_files -norecurse [file normalize "bs_pss_det.v"]
++add_files -norecurse [file normalize "bs_ctrl_trig.v"]
++update_compile_order -fileset sources_1
++add_files -fileset constrs_1 -norecurse [file normalize "bs_ctrl_late.xdc"]
++set_property PROCESSING_ORDER LATE [get_files bs_ctrl_late.xdc]
++create_bd_cell -type module -reference bs_ctrl_trig bs_ctrl
++# reroute the DAC FIFO read strobes through the gate
++foreach {core_pin fifo_pin gate_in gate_out} {
++  dac_valid_i0 dout_valid_0 dac_valid_i0 fifo_valid_0
++  dac_valid_q0 dout_valid_1 dac_valid_q0 fifo_valid_1
++  dac_valid_i1 dout_valid_2 dac_valid_i1 fifo_valid_2
++  dac_valid_q1 dout_valid_3 dac_valid_q1 fifo_valid_3
++} {
++  delete_bd_objs [get_bd_nets -of_objects [get_bd_pins axi_ad9361_dac_fifo/$fifo_pin]]
++  ad_connect axi_ad9361/$core_pin bs_ctrl/$gate_in
++  ad_connect bs_ctrl/$gate_out axi_ad9361_dac_fifo/$fifo_pin
++}
++ad_connect axi_ad9361/l_clk bs_ctrl/clk
++ad_connect axi_ad9361/dac_enable_i0 bs_ctrl/dac_enable
++ad_connect axi_ad9361_dac_fifo/dout_data_0 bs_ctrl/dac_data_i
++ad_connect axi_ad9361_dac_fifo/dout_data_1 bs_ctrl/dac_data_q
++create_bd_port -dir O -from 3 -to 0 bs_ctrl_out
++create_bd_port -dir O bs_marker_out
++create_bd_port -dir I bs_trig_in
++ad_connect bs_ctrl/ctrl_out bs_ctrl_out
++ad_connect bs_ctrl/marker_out bs_marker_out
++ad_connect bs_trig_in bs_ctrl/trig_in
++# ---- 2026-11-22: energy detector on the RX samples (bs_edet.v inside bs_ctrl), configured from PS EMIO
++ad_connect axi_ad9361/adc_valid_i0 bs_ctrl/adc_valid
++ad_connect axi_ad9361/adc_data_i0 bs_ctrl/adc_i
++ad_connect axi_ad9361/adc_data_q0 bs_ctrl/adc_q
++create_bd_port -dir I -from 3 -to 0 bs_det_cfg
++create_bd_port -dir O -from 8 -to 0 bs_det_cnt
++ad_connect bs_det_cfg bs_ctrl/det_cfg
++# 2026-12-11: detector choice (0 energy detector, 1 LTE sync circuit bs_pss_det.v)
++create_bd_port -dir I bs_det_sel
++ad_connect bs_det_sel bs_ctrl/det_sel
++ad_connect bs_ctrl/det_cnt bs_det_cnt
++create_bd_port -dir O -from 3 -to 0 bs_dbg_flags
++create_bd_port -dir I -from 2 -to 0 bs_dbg_sel
++create_bd_port -dir O -from 8 -to 0 bs_dbg_word
++ad_connect bs_ctrl/dbg_flags bs_dbg_flags
++ad_connect bs_dbg_sel bs_ctrl/dbg_sel
++ad_connect bs_ctrl/dbg_word bs_dbg_word
+diff --git a/projects/fmcomms2/zed/system_top.v b/projects/fmcomms2/zed/system_top.v
+index f0460a0..2fa25dd 100644
+--- a/projects/fmcomms2/zed/system_top.v
++++ b/projects/fmcomms2/zed/system_top.v
+@@ -115,7 +115,12 @@ module system_top (
+   output                  spi_udc_csn_tx,
+   output                  spi_udc_csn_rx,
+   output                  spi_udc_sclk,
+-  output                  spi_udc_data
++  output                  spi_udc_data,
++
++  // bs_ctrl_trig (tag control, trigger-started)
++  output      [ 3:0]      bs_ctrl_out,
++  output                  bs_marker_out,
++  input                   bs_trig_in
+ );
+ 
+   // internal signals
+@@ -147,7 +152,14 @@ module system_top (
+               gpio_status,
+               gpio_bd}));
+ 
+-  assign gpio_i[63:51] = gpio_o[63:51];
++  // 2026-11-22: gpio_o[54:51] configure the RX energy detector (bs_edet.v); gpio_i[63:55] read its trigger count
++  wire    [ 8:0]  bs_det_cnt;
++  wire    [ 8:0]  bs_dbg_word;
++  wire    [ 3:0]  bs_dbg_flags;
++  // debug v2: gpio_i[54:51] = {dac_enable, active, trig_pend, run}; gpio_i[63:55] = debug word chosen by gpio_o[58:56]
++  // (read gpio_i through the DATA_RO register, e.g. /tmp/dbgraw.py; sysfs returns the output latch for output pins)
++  assign gpio_i[54:51] = bs_dbg_flags;
++  assign gpio_i[63:55] = bs_dbg_word;
+   assign gpio_i[48:47] = gpio_o[48:47];
+ 
+   ad_iobuf #(
+@@ -247,6 +259,16 @@ module system_top (
+     .enable (enable),
+     .txnrx (txnrx),
+     .up_enable (gpio_o[47]),
++    // bs_ctrl_trig (tag control, trigger-started)
++    .bs_ctrl_out (bs_ctrl_out),
++    .bs_marker_out (bs_marker_out),
++    .bs_trig_in (bs_trig_in),
++    .bs_det_cfg (gpio_o[54:51]),
++    .bs_det_sel (gpio_o[59]),
++    .bs_det_cnt (bs_det_cnt),
++    .bs_dbg_flags (bs_dbg_flags),
++    .bs_dbg_sel (gpio_o[58:56]),
++    .bs_dbg_word (bs_dbg_word),
+     .up_txnrx (gpio_o[48]));
+ 
+ endmodule

@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LScatter · LTE backscatter live</title>
+<style>
+:root{--ink:#122546;--muted:#556b85;--line:#d6dfeb;--paper:#fff;--blue:#204edf;--teal:#008573;--rose:#cf2058;--gold:#f5b932;--lte:#2354cf;--tag:#008573;--text:#122546;--text2:#526881;--grid:#dae4ee;--bad:#df2256;--off:#dce5ed;--surface:white;--ref:#8fa6bb;--good:#008573;--pad:clamp(18px,2.4vw,60px);--sm:clamp(12px,.93vw,18px);--regular:clamp(14px,1.1vw,21px)}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6fb;color:var(--ink);font:var(--regular)/1.35 "Segoe UI",Ubuntu,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;cursor:pointer;background:transparent;border:none}
+button:hover,select:hover{color:var(--blue);background:#eaf0ff}button:focus-visible,select:focus-visible{outline:3px solid #80a5fa}
+header,.brand,.controls,.status,.legend,.subhead,.title,.metric,.metrics,.split{display:flex;align-items:center}
+:root{--pad:1.25vw;--gap:clamp(7px,1.1vh,16px);--bar:clamp(56px,7.8vh,106px);--sm:clamp(11px,min(.93vw,1.75vh),22px);--regular:clamp(13px,min(1.1vw,2.1vh),26px)}
+header{height:var(--bar);background:white;padding:0 var(--pad);gap:2vw;border-bottom:1px solid var(--line);white-space:nowrap}
+.brand{font-size:clamp(23px,2vw,50px);font-weight:750;letter-spacing:-.055em;gap:10px}
+.brand svg{width:1.16em;height:1.16em}
+.brandName{display:grid;line-height:1.03;gap:.32vh}
+#carrier{font-variant-numeric:tabular-nums;font-size:clamp(12px,min(1vw,1.8vh),24px);letter-spacing:.015em;font-weight:650;color:#145bb5}
+.metrics{border-left:1px solid var(--line);padding-left:2vw;gap:1.3vw;flex:1;justify-content:space-evenly}
+.metric{align-items:flex-start;flex-direction:column}
+.metric span,.small,p,.legend{color:var(--muted);font-size:var(--sm)}
+.metric b{font-size:clamp(19px,min(1.58vw,3.15vh),40px);line-height:1.15;letter-spacing:-.025em}
+#ber,.title b{color:var(--teal)}
+.status{font-size:var(--sm);gap:10px;color:var(--muted);font-weight:600}
+#dot{background:#ad7018;border-radius:100%;height:9px;width:9px;box-shadow:0 0 0 4px #ffebc7}
+#dot.on{background:#00a67a;box-shadow:0 0 0 4px #d6f6ed}
+.controls{gap:7px;font-size:var(--sm)}
+.controls button,.controls select{border:1px solid #cbd6e6;border-radius:7px;padding:.45em .8em;font-weight:600}
+#pause{min-width:7em;display:flex;gap:.6em;justify-content:center;align-items:center}
+#pause svg{width:1em;height:1em;fill:currentColor}
+main{height:calc(100dvh - var(--bar));padding:var(--gap) var(--pad);display:grid;grid-template-rows:1.76fr 1fr 1fr;gap:var(--gap)}
+.panel{background:white;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:0;min-width:0;display:flex;flex-direction:column}
+h1,h2,p{margin:0}
+h1,h2{font-size:clamp(15px,min(1.25vw,2.5vh),32px);letter-spacing:-.03em;line-height:1.18}
+h1{font-size:clamp(17px,min(1.45vw,2.8vh),37px)}
+.subhead{padding:0 1.15vw;min-height:clamp(32px,4.55vh,62px);gap:1vw;border-bottom:1px solid var(--line)}
+.subhead .legend{margin-left:auto}
+.legend{gap:1.12vw;white-space:nowrap}
+.legend span{display:inline-flex;align-items:center;gap:.4em}
+i{display:inline-block;border-radius:2px;width:.82em;height:.82em;background:var(--c);flex:none}
+.gradient{background:linear-gradient(90deg,#131f54,#215abd,#38b6db,#c5f9f8);width:5.3em}
+.plot{position:relative;min-height:0;min-width:0;flex:1}
+canvas{width:100%;height:100%;display:block;position:absolute;inset:0}
+.bottom,#diag{display:grid;gap:var(--gap);min-height:0;min-width:0}
+.bottom{grid-template-columns:1.47fr 1fr}
+#diag{grid-template-columns:1.53fr 1fr 1fr 1.06fr}
+.detail{padding:clamp(6px,1vh,16px) 1vw;gap:clamp(2px,.45vh,6px)}
+.title{gap:1em;justify-content:space-between}
+.split{flex:1;min-height:0;align-items:stretch;gap:1vw}
+#ckt{width:41%;height:100%}
+#ckt text{font:500 20px "Segoe UI",Ubuntu,sans-serif;fill:var(--muted)}
+#ckt .st{font-size:22px;font-weight:bold;text-anchor:middle;fill:var(--ink)}
+.tip{display:none;position:absolute;pointer-events:none;background:#101f3cf5;color:white;padding:9px 13px;white-space:pre-line;border-radius:6px;z-index:5;font-size:var(--sm);line-height:1.6}
+#plot{cursor:crosshair}
+@media(max-height:790px),(max-width:1250px){.optional{display:none}.metrics{gap:1.5vw}.detail{padding:.75vh .9vw}.subhead{min-height:32px}}
+@media(max-width:1000px){.controls select,.secondary{display:none}header{gap:1.4vw}.metrics{padding-left:1vw;gap:1vw}.metric b{font-size:16px}.legend{gap:8px}}
+@media(max-width:810px){header{height:auto;flex-wrap:wrap;padding:9px 12px}.metrics{order:5;flex-basis:100%;border:none}.status{margin-left:auto}main{height:auto;grid-template-rows:420px auto auto}.bottom,#diag{grid-template-columns:1fr 1fr}.bottom{grid-template-columns:1fr}.panel.detail{height:220px;padding:10px}.subhead{flex-wrap:wrap;padding:5px 10px}.subhead .legend{margin-left:0}}
+@media(max-width:560px){#diag{grid-template-columns:1fr}.split{flex-direction:column}#ckt{width:100%;height:50%}.bottom .detail:first-child{height:390px}.legend{gap:6px}.gradient{width:32px}.metric b{font-size:14px}.metric span{font-size:10px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#204edf" stroke-width="4.3" stroke-linecap="round"><path d="M3 17v4 M10 10v16 M17 4v28 M24 9v18 M31 15v6"/><path d="M24 9v7 M31 15v3" stroke="#00ac96"/></svg><div class="brandName">LScatter<span id="carrier" title="LTE downlink carrier">LTE · — MHz</span></div></div>
+<div class="metrics"><div class="metric"><span id="rateLabel">Tag bit rate</span><b id="rate">—</b></div><div class="metric"><span id="berLabel">BER · sampled bits</span><b id="ber">—</b></div><div class="metric"><span id="countLabel">Bits checked</span><b id="checked">—</b></div><div class="metric secondary" id="rejectBox" hidden><span>Excluded packets</span><b id="reject">—</b></div><div class="metric"><span>FPGA triggers</span><b id="trigs">—</b></div></div>
+<div class="status"><i id="dot"></i><span id="stage" role="status">Connecting</span></div>
+<div class="controls"><select id="speed" aria-label="Scroll speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><button id="pause" title="Pause the display only (Space)"><svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg>Pause</button></div>
+</header>
+<main>
+<section id="board" class="panel board">
+<div class="subhead"><h1>LTE resource grid</h1><span class="small">20 MHz · B210 · 5 ms snapshots</span>
+<div class="legend"><span><i title="−6 to +6 dB relative to median" class="gradient"></i>RB power</span><span><i style="--c:#efba37"></i>SSS</span><span><i style="--c:#ff3978"></i>PSS</span><span><i style="--c:#4b5c80"></i>Preamble</span><span><i style="--c:#069883"></i>Tag data</span></div></div>
+<div class="plot"><canvas id="plot" aria-label="Scrolling LTE power per resource block, centre channel energy, RC envelope and tag windows aligned to the PSS"></canvas><div class="tip" id="hover"></div></div>
+</section>
+<div class="bottom" id="bottom">
+<section class="panel detail">
+<div class="title"><h2>Sync circuit</h2><span class="small">ZedBoard · detector model</span>
+<div class="legend"><span><i style="--c:#204edf"></i>RC envelope</span><span><i style="--c:#a97519"></i>Threshold</span><span><i style="--c:#008573"></i>Comparator</span></div></div>
+<div class="split"><svg id="ckt" viewBox="0 0 620 310" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sync circuit: matching network, RC filter, signal average, voltage comparator">
+      <g fill="none" stroke="#565b63" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round">
+        <rect x="50" y="72" width="110" height="226" rx="14"/><rect x="170" y="72" width="142" height="226" rx="14"/>
+        <rect x="322" y="72" width="146" height="226" rx="14"/><rect x="478" y="72" width="134" height="226" rx="14"/>
+      </g>
+      <text class="st" x="105" y="30">Matching</text><text class="st" x="105" y="52">network</text>
+      <text class="st" x="241" y="30">RC</text><text class="st" x="241" y="52">filter</text>
+      <text class="st" x="395" y="30">Signal</text><text class="st" x="395" y="52">average</text>
+      <text class="st" x="545" y="30">PSS</text><text class="st" x="545" y="52">determination</text>
+      <rect x="216" y="60" width="50" height="5" rx="2.5" fill="var(--lte)"/><rect x="370" y="60" width="50" height="5" rx="2.5" fill="var(--gold)"/><rect x="520" y="60" width="50" height="5" rx="2.5" fill="var(--tag)"/>
+      <g fill="none" stroke="var(--text)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 92 L36 92 L24 112 Z"/><path d="M24 112 V124 H98"/>
+        <path d="M98 124 a8 9 0 0 1 16 0 a8 9 0 0 1 16 0 a8 9 0 0 1 16 0 H186"/>
+        <path d="M186 113 V135 L205 124 Z" fill="var(--text)"/><path d="M205 113 V135"/><path d="M205 124 H486"/>
+        <path d="M76 124 V186 M64 186 H88 M64 196 H88 M76 196 V268"/>
+        <path d="M228 124 V186 M216 186 H240 M216 196 H240 M228 196 V268"/>
+        <path d="M290 124 V166 M290 214 V268"/><rect x="283" y="166" width="14" height="48"/>
+        <path d="M336 124 V170 H350 M388 170 H486"/><rect x="350" y="163" width="38" height="14"/>
+        <path d="M398 170 V212 M386 212 H410 M386 222 H410 M398 222 V268"/>
+        <path d="M432 170 V196 M432 240 V268"/><rect x="425" y="196" width="14" height="44"/>
+        <path d="M486 100 V194 L558 147 Z"/><path d="M558 147 H604"/>
+        <path d="M580 147 V200 M568 200 H592 M568 210 H592 M580 210 V268"/>
+        <path d="M76 268 H580"/><path d="M228 268 V278 M215 278 H241 M220 284 H236 M225 290 H231"/>
+      </g>
+      <g fill="var(--text)"><circle cx="76" cy="124" r="4"/><circle cx="228" cy="124" r="4"/><circle cx="290" cy="124" r="4"/><circle cx="336" cy="124" r="4"/>
+        <circle cx="398" cy="170" r="4"/><circle cx="432" cy="170" r="4"/><circle cx="580" cy="147" r="4"/></g>
+      <text x="93" y="197">C1</text><text x="122" y="152" text-anchor="middle">L1</text><text x="195" y="104" text-anchor="middle">D1</text>
+      <text x="210" y="197" text-anchor="end">C2</text><text x="277" y="196" text-anchor="end">R1</text><text x="369" y="155" text-anchor="middle">R2</text>
+      <text x="380" y="223" text-anchor="end">C3</text><text x="445" y="224">R3</text><text x="562" y="211" text-anchor="end">C4</text>
+      <text x="494" y="130" style="fill:var(--text)">+</text><text x="494" y="176" style="fill:var(--text)">−</text><text x="584" y="136" text-anchor="middle" style="fill:var(--text)">V<tspan font-size="12" dy="4">out</tspan></text>
+    </svg>
+<div class="plot"><canvas id="zed" aria-label="ZedBoard envelope and comparator output from its detector samples"></canvas></div></div>
+</section>
+<section class="panel detail">
+<div class="title"><h2>Tag modulation</h2><b id="errors">—</b></div>
+<div class="legend"><span id="example">Waiting for a decoded symbol</span><span class="optional" id="demod">1,200 bits · 32.55 ns each</span><span><i style="--c:#df2256"></i>Error</span></div>
+<div class="plot"><canvas id="zoom" aria-label="Tag phase rotations, known tag data and decoded bits from the highlighted window"></canvas></div>
+</section></div>
+<section id="diag" aria-label="Receiver diagnostics">
+<div class="panel detail"><h2>Received spectrum</h2><p>Offset from LTE (MHz) · dBFS per bin</p><div class="plot"><canvas id="spec"></canvas><div class="tip" id="tip"></div></div></div>
+<div class="panel detail"><h2>Timing jitter</h2><p id="timing"></p><div class="plot"><canvas id="late"></canvas></div></div>
+<div class="panel detail"><h2>Tag phase</h2><p id="snr"></p><div class="plot"><canvas id="hist"></canvas></div></div>
+<div class="panel detail"><h2 id="bitTitle">Decoded bits</h2><p id="bt"></p><div class="plot"><canvas id="bits"></canvas></div></div>
+</section></main>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = { lte: css('--lte'), tag: css('--tag'), ref: css('--ref'), text: css('--text'), text2: css('--text2'), grid: css('--grid'),
+            good: css('--good'), bad: css('--bad'), surface: css('--surface'), gold: css('--gold'), off: css('--off') };
+const FONT = (px, w) => `${w || 600} ${px}px "Segoe UI", system-ui, Ubuntu, sans-serif`;
+let S = null, specGeom = null, pageV = null;
+
+function ctxOf(id) {
+  const c = $(id), r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); }
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height); return [g, r.width, r.height];
+}
+const big = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' G' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(0) + ' k' : String(n);
+
+function drawLate() {
+  const [g, w, h] = ctxOf('late'), L = S.late;
+  if (!L) return;
+  const tb = Math.min(23*scale(),h*.24), n = L.hist.length, mx = Math.max(...L.hist, 1), bw = (w - 8) / n;
+  g.fillStyle = '#ae7612';
+  L.hist.forEach((v, i) => { const bh = (h - tb - 6) * v / mx; if (v) { g.beginPath(); g.roundRect(4 + i * bw + 1, h - tb - bh, Math.max(bw - 2, 1), bh, [3, 3, 0, 0]); g.fill(); } });
+  g.strokeStyle = C.grid; g.beginPath(); g.moveTo(4, h - tb + .5); g.lineTo(w - 4, h - tb + .5); g.stroke();
+  g.fillStyle = C.text2; g.font = font(12, 500); g.textAlign = 'center';
+  for (const t of [-40, -20, 0, 20, 40]) { const x = 4 + (w - 8) * (t - L.lo) / (L.hi - L.lo); g.textAlign = t === -40 ? 'left' : t === 40 ? 'right' : 'center';
+    g.fillText((t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t) + (t === 40 ? ' µs' : ''), t === -40 ? 4 : t === 40 ? w - 4 : x, h - 6); }
+}
+
+function drawSpec() {
+  const [g, w, h] = ctxOf('spec'), sp = S.spec;
+  if (!sp || !sp.db) return;
+  const ml = 31*scale(), mr = 10, mt = Math.min(22*scale(),h*.23), mb = Math.min(22*scale(),h*.23), n = sp.db.length, top = Math.ceil((Math.max(...sp.db) + 3) / 10) * 10, bot = top - 60;
+  const X = f => ml + (w - ml - mr) * (f - sp.f0) / (n * sp.df), Y = d => mt + (h - mt - mb) * (top - Math.max(d, bot)) / (top - bot);
+  specGeom = { ml, mr, w, n, sp };
+  g.font = font(12, 500); g.fillStyle = C.text2; g.strokeStyle = C.grid; g.lineWidth = 1;
+  g.textAlign = 'right'; for (let d = top; d >= bot; d -= 20) { g.beginPath(); g.moveTo(ml, Y(d)); g.lineTo(w - mr, Y(d)); g.stroke(); g.fillText(d, ml - 8, Y(d) + 7); }
+  g.textAlign = 'center'; for (let o = Math.ceil((sp.f0 - sp.fsrc) / 10) * 10; o < sp.f0 - sp.fsrc + n * sp.df; o += 10) if (X(sp.fsrc + o) < w - 30) g.fillText((o > 0 ? '+' : '') + o + '', X(sp.fsrc + o), h - 8);
+  const band = (fc, col, name) => { g.fillStyle = col; g.globalAlpha = .13; g.fillRect(X(fc - 9), mt, X(fc + 9) - X(fc - 9), h - mt - mb); g.globalAlpha = 1; g.font = font(12, 700); g.fillText(name, X(fc), mt - 8); };
+  band(sp.fsrc, C.lte, 'LTE'); band(sp.fcpy, C.tag, 'Tag +' + (sp.fcpy - sp.fsrc).toFixed(2) + ' MHz');
+  const seg = (a, b, col) => { g.strokeStyle = col; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); for (let i = a; i < b; i++) { const x = X(sp.f0 + (i + .5) * sp.df), y = Y(sp.db[i]); i === a ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); };
+  const ix = f => Math.max(0, Math.min(n, Math.round((f - sp.f0) / sp.df)));
+  seg(0, n, C.ref); seg(ix(sp.fsrc - 9), ix(sp.fsrc + 9), C.lte); seg(ix(sp.fcpy - 9), ix(sp.fcpy + 9), C.tag);
+}
+
+function drawHist() {
+  const [g, w, h] = ctxOf('hist'), v = S.view;
+  if (!v || !v.soft) return;
+  const nb = 48, ok = new Array(nb).fill(0), bad = new Array(nb).fill(0), tb = Math.min(21*scale(),h*.24);
+  v.soft.forEach((s, i) => { const b = Math.max(0, Math.min(nb - 1, Math.floor((s + 2.4) / 4.8 * nb))); (v.exp[i] === v.got[i] ? ok : bad)[b]++; });
+  const mx = Math.max(...ok.map((a, i) => a + bad[i]), 1), bw = (w - 8) / nb, H = h - tb - 8;
+  for (let i = 0; i < nb; i++) {
+    const a = H * ok[i] / mx, b = H * bad[i] / mx, x = 4 + i * bw + 1;
+    if (ok[i]) { g.fillStyle = C.tag; g.beginPath(); g.roundRect(x, h - tb - a, Math.max(bw - 2, 1), a, [3, 3, 0, 0]); g.fill(); }
+    if (bad[i]) { g.fillStyle = C.bad; g.fillRect(x, h - tb - a - b - (ok[i] ? 2 : 0), Math.max(bw - 2, 1), b); }
+  }
+  const X = s => 4 + (w - 8) * (s + 2.4) / 4.8;
+  g.strokeStyle = C.text2; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(X(0), 6); g.lineTo(X(0), h - tb); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = C.grid; g.beginPath(); g.moveTo(4, h - tb + .5); g.lineTo(w - 4, h - tb + .5); g.stroke();
+  g.fillStyle = C.text; g.font = font(14, 700); g.textAlign = 'center'; g.fillText('π', X(-1), h - 6); g.fillText('0', X(1), h - 6);
+}
+
+function drawBits() {
+  const [g, w, h] = ctxOf('bits'), v = S.view;
+  if (!v || !v.got) return;
+  const cols = w/h>2.75?60:50, rows = 1200/cols, cw = w / cols, ch = h / rows, s = Math.min(cw, ch), ox = (w - s * cols) / 2, oy = (h - s * rows) / 2;
+  for (let i = 0; i < 1200; i++) {
+    const err = v.got[i] !== v.exp[i];
+    g.fillStyle = err ? C.bad : v.got[i] === '1' ? C.tag : C.off;
+    g.fillRect(ox + (i % cols) * s + .5, oy + Math.floor(i / cols) * s + .5, s - 1, s - 1);
+  }
+}
+
+$('spec').addEventListener('mousemove', ev => {
+  const t = $('tip'); if (!specGeom) return;
+  const r = $('spec').getBoundingClientRect(), { ml, mr, w, n, sp } = specGeom, x = ev.clientX - r.left;
+  const i = Math.floor((x - ml) / (w - ml - mr) * n);
+  if (i < 0 || i >= n) { t.style.display = 'none'; return; }
+  t.textContent = ((sp.f0 + (i + .5) * sp.df - sp.fsrc) >= 0 ? '+' : '') + (sp.f0 + (i + .5) * sp.df - sp.fsrc).toFixed(1) + ' MHz   ' + sp.db[i].toFixed(1) + ' dB';
+  t.style.display = 'block'; t.style.left = Math.min(x + 30, r.width - 220) + 'px'; t.style.top = (ev.clientY - r.top + 24) + 'px';
+});
+$('spec').addEventListener('mouseleave', () => { $('tip').style.display = 'none'; });
+
+const ink='#122546', muted='#536b86', blue='#204edf', teal='#008573', pink='#e52262', amber='#ffbf38', line='#dce5f0';
+const scale=()=>Math.min(1.6,Math.max(.88,Math.min(innerWidth/1440,innerHeight/770)));
+const font=(n=14,b=500)=>FONT(Math.round(n*scale()),b);
+const path=(c,x,y,a,b,color,w=1,d=[])=>{c.strokeStyle=color;c.lineWidth=w;c.setLineDash(d);c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke();c.setLineDash([])};
+const label=(c,s,x,y,color=ink,n=14,b=500,align='left')=>{c.font=font(n,b);c.textAlign=align;c.fillStyle=color;c.fillText(s,x,y)};
+const pct=n=>n==null?'—':(n*100).toFixed(3)+'%';
+const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
+let frames=[],phase=0,paused=false,lastTick=0,lastOK=0,latest=null,geom=null,mouse=null,zoomKey='',lastDraw=0;
+const ramp=Array.from({length:256},(_,j)=>{
+ const colors=[[16,28,72],[26,63,153],[33,109,206],[37,170,214],[155,240,240],[226,255,252]];
+ const v=Math.max(0,Math.min(4.999,(j-101)/22)),k=Math.floor(v);
+ return 'rgb('+colors[k].map((q,i)=>Math.round(q+(colors[k+1][i]-q)*(v-k))).join(',')+')';
+});
+function frameData(f){
+ return {...f,grid:bytes(f.grid),power:bytes(f.power),rc:bytes(f.rc)};
+}
+function layout(w,h){
+ const l=Math.round(w<560?92:Math.max(150,w*.147)),r=Math.round(14*scale()),width=w-l-r;
+ const a=Math.round(Math.max(21,h*.085)),end=h-4;
+ const c=end-Math.round(Math.max(38,h*.19)),b=a+Math.round((c-a)*.59);
+ const span=w<650?1.06:w<1000?1.6:2.08;
+ return {w,h,l,r,width,a,b,c,end,span,unit:width/span};
+}
+// Pre-render each measured interval once. Moving the strips only copies pixels.
+function strip(f,m,active){
+ const {unit:w,h,a,b,c,end}=m,d=devicePixelRatio||1,key=[w,h,d,active].join('/');
+ if(f.key===key)return f.image;
+ const img=document.createElement('canvas');img.width=Math.ceil(w*d);img.height=Math.ceil(h*d);
+ const g=img.getContext('2d');g.scale(d,d);const X=t=>w*t/5000,H=b-a,Y=k=>a+(99-k)*H/100;
+ const edges=S.edges.map(X),Q=edges[3]-edges[2],ps=(edges[2]+edges[3])/2;
+ g.fillStyle='#122b62';g.fillRect(0,a,w,H);
+ for(let j=0;j<70;j++){
+  const bw=edges[j+1]-edges[j];
+  for(let k=0;k<100;k++){
+   g.fillStyle=ramp[f.grid[j*100+k]];
+   g.fillRect(edges[j]+.25,Y(k),bw-.45,Math.max(1,H/100-.25));
+  }
+ }
+ for(let j=0;j<=100;j+=10)path(g,0,a+j*H/100,w,a+j*H/100,'#ffffff38');
+ for(let j=10;j<70;j+=14){
+  path(g,edges[j],a,edges[j],b,'#ffffffaa',1.2);
+  path(g,edges[j],b,edges[j],end,line,1,[2,3]);
+ }
+ for(let j=1;j<=4;j++){
+  const tick=ps+j*w/5;
+  path(g,tick,a-5,tick,a,muted);
+  if(w>370||j%2===0)label(g,'+'+j+' ms',tick,a-9,muted,12,600,'center');
+ }
+ for(const k of [47,53])path(g,0,a+k*H/100,w,a+k*H/100,'#ffffffb3',.9,[4,3]);
+ const cy=a+H/2;
+ // Overlays mark the 62 central PSS/SSS tones. Power is still accessible on hover.
+ for(const j of [1,2]){
+  const hh=H*62/1200;
+  g.fillStyle=j===1?amber:'#ff3277';g.fillRect(edges[j],cy-hh/2,Q,hh);
+  g.lineWidth=1.2;g.strokeStyle='white';g.strokeRect(edges[j],cy-hh/2,Q,hh);
+ }
+ path(g,ps,a-5,ps,cy-H*.032,'#ff4880',2);
+ g.fillStyle='#ff3978';g.beginPath();g.moveTo(ps-5,a);g.lineTo(ps+5,a);g.lineTo(ps,a+7);g.fill();
+ path(g,ps,cy+H*.032,ps,c,'#fc3775',1.5,[4,3]);
+ label(g,'PSS',Math.max(ps,19),a-9,pink,13,750,'center');
+ if(w>420){
+  const name='#'+f.seq;
+  g.font=font(12,650);
+  if(g.measureText(name).width<w*.13-10)label(g,name,w-7,a-9,active?teal:muted,12,650,'right');
+ }
+ const base=c-9,top=b+7,y=v=>base-(base-top)*Math.min(v,4)/4;
+ g.save();g.beginPath();g.rect(0,b,w,c-b);g.clip();
+ for(const k of [1,2,3])path(g,0,y(k),w,y(k),line,1,[3,4]);
+ for(const [arr,col,lw,fill] of [[f.power,'#93b4da',1.1,'#e5f0fd'],[f.rc,blue,2.2,null]]){
+  g.beginPath();arr.forEach((v,i)=>g.lineTo(i*w/(arr.length-1),y(v/51)));
+  g.strokeStyle=col;g.lineWidth=lw;g.lineJoin='round';g.stroke();
+  if(fill){g.lineTo(w,base);g.lineTo(0,base);g.fillStyle=fill;g.fill()}
+ }
+ g.restore();
+ path(g,0,c,w,c,line);
+ const t=f.tag,topBar=c+(end-c)*.45,bh=(end-c)*.42;
+ if(t){
+  const tr=X(t.trigger);
+  path(g,tr,b,tr,topBar,teal,1.5,[3,3]);
+  g.fillStyle=teal;g.beginPath();g.moveTo(tr-4,b+1);g.lineTo(tr+4,b+1);g.lineTo(tr,b+7);g.fill();
+  label(g,'Trigger',tr+5,topBar-5,teal,12,700);
+  const focus=active?f.example.sym+1:-1;
+  for(let j=0;j<t.windows.length;j++){
+   const x=X(t.windows[j]),ww=X(t.width);
+   g.fillStyle=(j===0||j===t.windows.length-1)?'#4b5c80':j===focus?'#003d38':'#0b9b88';
+   g.fillRect(x,topBar,ww,bh);
+   if(j===focus){g.strokeStyle='#003d38';g.lineWidth=1.4;g.strokeRect(x-2,topBar-3,ww+4,bh+6)}
+  }
+  if(focus>0){
+   const x=X(t.windows[focus]+t.width/2);
+   const dx=Math.min(w-18,Math.max(x,12+scale()*66));
+   label(g,'D'+(focus-1),dx,topBar-5,ink,12,750,'center');
+  }
+ }else label(g,'No tag preamble pair',w/2,topBar+10,muted,14,500,'center');
+ path(g,0,3,0,h,'#8a9eb7',1.3,[3,4]);
+ f.image=img;f.key=key;return img;
+}
+function drawFlow(){
+ const [g,w,h]=ctxOf('plot');if(!w||!h)return;
+ const m=layout(w,h),{l,r,width,a,b,c,end,unit,span}=m;
+ const narrow=w<560,pad=narrow?7:Math.round(w*.016),s=scale();
+ const caption=(name,lines,top,bot)=>{
+  let delta=Math.min(21*s,(bot-top-6)/(lines.length+1)),y=(top+bot)/2-lines.length*delta/2+5;
+  label(g,name,pad,y,ink,narrow?13:16,700);
+  lines.forEach((t,j)=>label(g,t,pad,y+(j+1)*delta,muted,narrow?11:13));
+ };
+ caption(narrow?'LTE grid':'LTE downlink',narrow?['100 RB']:['100 RB × 70 symbols','12 tones per RB'],a,b);
+ caption(narrow?'Filter':'Center filter',narrow?['1.08 MHz']:['1.08 MHz power','RC model · '+(S.sync.k1===12?133:67)+' µs'],b,c);
+ caption(narrow?'Tag':'Backscatter',narrow?['66 symbols']:[S.nsym+' data symbols'],c,end);
+ if(!narrow){
+  for(const [k,t] of [[a+11,'99'],[(b+a)/2+4,'50'],[b-5,'0']])label(g,t,l-8,k,muted,11,600,'right');
+  const h0=Math.min(21*s,(c-b-6)/3);
+  for(const [yy,col] of [[(b+c)/2, '#93b4da'],[(b+c)/2+h0,blue]])path(g,l-28,yy,l-8,yy,col,2.8);
+ }
+ for(const yy of [b,c])path(g,pad,yy,l,yy,line);
+ g.save();g.beginPath();g.rect(l,0,width,h);g.clip();
+ const count=frames.length;
+ // Once a new strip arrives, it enters at the right edge. No repeated or invented data.
+ const off=count<4?l:l+width-(count-1+phase)*unit;
+ geom={...m,off};
+ let selected=null,best=Infinity;
+ frames.forEach((f,i)=>{
+   const x=off+i*unit;
+   if(x>=w-r||x+unit<=l)return;
+
+   if(f.example){
+    const tx=x+unit*(f.tag.windows[f.example.sym+1]+f.tag.width/2)/5000;
+    const dist=Math.abs(tx-(l+width*.5));
+    if(tx>l&&tx<w-r&&dist<best){selected=f;best=dist}
+   }
+ });
+ frames.forEach((f,i)=>{
+   const x=off+i*unit;
+   if(x<w-r&&x+unit>l)g.drawImage(strip(f,m,f===selected),x,0,unit+.25,h);
+ });
+ g.restore();
+ if(!count)label(g,'Waiting for PSS lock…',l+width/2,h/2,muted,18,500,'center');
+ if(!paused&&(!isFresh()||S.flow_age==null||S.flow_age>4)){
+  g.fillStyle='#ffffffdf';g.fillRect(l,0,width,h);
+  label(g,'Waiting for a fresh LTE capture',l+width/2,h/2,ink,16,600,'center');
+  selected=null;
+ }
+ zoom(selected);hover();
+}
+function hover(){
+ const tip=$('hover');tip.style.display='none';if(!mouse||!geom)return;
+ const {l,width,unit,off,a,b,c}=geom,{x,y}=mouse;
+ if(x<l||x>l+width)return;
+ const u=(x-off)/unit,i=Math.floor(u),f=frames[i];if(!f)return;
+ const t=(u-i)*5000,j=Math.min(69,S.edges.findIndex(e=>e>t)-1),k=Math.max(0,Math.min(99,99-Math.floor(100*(y-a)/(b-a))));
+ const v=Math.min(599,Math.floor(t*.12)),p0=(S.edges[2]+S.edges[3])/2;
+ let lines=['Capture #'+f.seq+'   ·   '+(t-p0>=0?'+':'')+(t-p0).toFixed(1)+' µs from PSS center'];
+ if(y<=b)lines.push('RB '+k+'   ·   OFDM symbol '+((j+4)%14)+'   ·   '+(f.grid[j*100+k]/16-9).toFixed(1)+' dB rel. median', 'PSS match '+f.match.toFixed(2)+'   ·   SSS / PSS on 62 center tones');
+ else if(y<c)lines.push('Power '+(f.power[v]/51).toFixed(2)+'×   ·   RC '+(f.rc[v]/51).toFixed(2)+'× mean');
+ if(f.tag)lines.push('Trigger from tag preambles   '+(f.tag.trigger-p0).toFixed(1)+' µs from PSS center');
+ tip.textContent=lines.join('\n');tip.style.display='block';tip.style.left=Math.max(0,Math.min(x+13,l+width-tip.offsetWidth))+'px';tip.style.top=Math.max(0,y-tip.offsetHeight-8)+'px';
+}
+$('plot').onpointermove=e=>{mouse={x:e.offsetX,y:e.offsetY};hover()};$('plot').onpointerleave=()=>{mouse=null;hover()};
+
+function drawZed(){
+ const [g,w,h]=ctxOf('zed'),z=S.sync;
+ if(!z.env||z.age>4){label(g,'Waiting for the detector…',8,h/2,muted);return}
+ const n=z.env.length/2,X=i=>8+(w-16)*i/n,Y=v=>(h-19*scale())*.72-((h-19*scale())*.72-6)*v/3;
+ const lo=h-19*scale(),hi=lo-h*.16;
+ for(let j=0;j<n*z.us/1000;j+=5){
+  const x=X(j*1000/z.us);path(g,x,3,x,lo,line,1,[3,4]);
+  label(g,j+' ms',x,h-3,muted,12,500,j?'center':'left');
+ }
+ path(g,8,Y(z.g/8),w-8,Y(z.g/8),'#b17d19',1.6,[6,4]);
+ g.beginPath();for(let i=0;i<n;i++)g.lineTo(X(i),Y(parseInt(z.env.slice(2*i,2*i+2),16)*3/255));
+ g.lineWidth=1.9;g.strokeStyle=blue;g.stroke();
+ g.beginPath();g.moveTo(8,lo);
+ for(const [a,b] of z.cmp){g.lineTo(X(a),lo);g.lineTo(X(a),hi);g.lineTo(X(Math.min(n,b)),hi);g.lineTo(X(Math.min(n,b)),lo)}
+ g.lineTo(w-8,lo);g.strokeStyle=teal;g.lineWidth=2;g.stroke();
+ for(const i of z.trg){path(g,X(i),4,X(i),hi,teal,1,[2,4]);g.beginPath();g.arc(X(i),hi,3,0,Math.PI*2);g.fillStyle=teal;g.fill()}
+}
+function zoom(f){
+ const id=f?.seq??'empty';if(zoomKey===id)return;zoomKey=id;
+ const [g,w,h]=ctxOf('zoom'),v=f?.example;
+ if(!v){$('example').textContent='Waiting for a decoded window';$('errors').textContent='—';return}
+ let errors=0;for(let i=0;i<v.exp.length;i++)errors+=v.exp[i]!==v.got[i];
+ $('errors').textContent=errors+(S.payload_mbps!=null?' raw':'')+' error'+(errors===1?'':'s');
+ $('example').textContent='Capture #'+f.seq+' · D'+v.sym;
+ const l=66*scale(),cw=(w-l)/12,rh=h*.215;
+ // First twelve timing units. A 1 rotates the switch phase by pi (0011).
+ for(let j=0;j<12;j++){
+  const x=l+j*cw,bit=v.exp[j],err=bit!==v.got[j];
+  if(err){g.fillStyle='#ffe4ed';g.fillRect(x,0,cw,3*rh)}
+  path(g,x,0,x,3*rh,line);
+  label(g,bit,x+cw/2,rh*.75,ink,15,650,'center');
+  const y1=rh*1.2,y2=rh*1.84,u=bit==='1'?y2:y1,d=bit==='1'?y1:y2;
+  path(g,x,u,x+cw/2,u,teal,2);path(g,x+cw/2,u,x+cw/2,d,teal,2);path(g,x+cw/2,d,x+cw,d,teal,2);
+  if(j&&bit===v.exp[j-1])path(g,x,u,x,d,teal,2);
+  label(g,v.got[j],x+cw/2,2.76*rh,err?pink:ink,15,650,'center');
+ }
+ ['Tag bit','Switch','B210'].forEach((t,j)=>label(g,t,0,(.73+j)*rh,muted,13,600));
+ const ht=h-3*rh-7,cols=120;
+ label(g,'All bits',0,h-ht*.42,muted,13,600);
+ for(let i=0;i<1200;i++){
+  let err=v.exp[i]!==v.got[i];g.fillStyle=err?'#f11f59':v.got[i]==='1'?'#028877':'#cee9e6';
+  g.fillRect(l+i%cols*(w-l)/cols,h-ht+Math.floor(i/cols)*ht/10,(w-l)/cols-.4,ht/10-.25);
+ }
+}
+function isFresh(){return performance.now()-lastOK<3200&&S?.fps>0}
+function status(){
+ const live=isFresh()&&S?.flow_age!=null&&S.flow_age<4;
+ $('dot').className=live&&!paused?'on':'';
+ $('stage').textContent=paused?'Paused':!isFresh()?'Connecting':!live?'Waiting for PSS':S.sync.age==null||S.sync.age>4?'No detector':S.why==='interference on reference units'?'Power outlier':!S.flow.tag?'LTE only':'Live';
+}
+function update(){
+ status();if(!S)return;
+ const coded=S.payload_mbps!=null;
+ const carrier=S.spec?.fsrc;
+ $('carrier').textContent='LTE · '+(Number.isFinite(carrier)?Number(carrier.toFixed(3)):'—')+' MHz';
+ $('demod').textContent=S.frequency?'1,200 bits · FFT · Yₖ × Yᵣ*':'1,200 bits · 32.55 ns each';
+ $('rejectBox').querySelector('span').textContent='Power exclusions';
+ $('rejectBox').title='Whole captures with excess reference power before decoding. Neighbour cancellation retains all bits.';
+ $('rateLabel').textContent=coded?'Payload rate · nominal':'Tag bit rate';
+ $('berLabel').textContent=coded?'BER after LDPC':'BER · sampled bits';
+ $('countLabel').textContent=coded?'Payload bits checked':'Bits checked';
+ $('rate').textContent=(S.payload_mbps??S.mbps).toFixed(2)+' Mb/s';
+ const ber=coded?S.payload_ber:S.all_ber;
+ $('ber').textContent=ber===0?'0 errors':ber!=null&&ber<.00001?ber.toExponential(2):pct(ber);
+ $('checked').textContent=Number((coded?S.payload_bits:S.all_bits)||0).toLocaleString('en-US');
+ $('rejectBox').hidden=!S.packet_filter;
+ $('reject').textContent=S.excluded+' / '+S.caps;
+ $('bitTitle').textContent=S.frequency?'FFT · before LDPC':coded?'Bits before LDPC':'Decoded bits';
+ $('trigs').textContent=S.sync.age<4&&S.sync.rate!=null?Math.round(S.sync.rate)+' /s':'—';
+ drawZed();
+ $('timing').textContent=S.late?'RMS '+S.late.rms.toFixed(1)+' µs · '+S.late.n+' buffers':'Waiting for preambles';
+ $('snr').textContent=S.snr!=null?'SNR '+S.snr.toFixed(1)+' dB · '+S.ppm.toFixed(1)+' ppm':'Waiting for a decoded symbol';
+ $('bt').textContent=S.frequency&&S.cancel?'BER '+pct(S.all_bits?S.errs_before/S.all_bits:null)+' → '+pct(S.all_ber)+' · PIC':(coded?'Raw BER ':'Filtered BER ')+pct(coded?S.all_ber:S.ber)+' · '+big(coded?S.all_bits:S.bits)+' bits';
+ $('bt').title=S.frequency?'Before and after parallel interference cancellation, on the same bits. LDPC follows.':'';
+ drawLate();drawSpec();drawHist();drawBits();
+}
+function refresh(){zoomKey='';geom=null;update();if(S)drawFlow()}
+$('pause').onclick=()=>{
+ paused=!paused;
+ $('pause').innerHTML=paused?'<svg viewBox="0 0 16 16"><path d="M3 1v14l12-7z"/></svg>Resume':'<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg>Pause';
+ if(!paused){frames=[];phase=0;latest=null;S=null;lastOK=-10000}
+ status()
+};
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!['BUTTON','SELECT'].includes(e.target.tagName)){e.preventDefault();$('pause').click()}});
+window.addEventListener('resize',refresh);
+function animate(t){
+ const dt=Math.min(100,t-lastTick);lastTick=t;
+ if(!paused&&S){
+  if(frames.length>=4&&isFresh()&&S.flow_age<4){
+   phase=Math.min(1,phase+dt*Number($('speed').value)/3600);
+   if(phase>=1&&latest&&frames.at(-1).seq!==latest.seq){frames.shift();frames.push(latest);phase=0}
+  }
+  if(t-lastDraw>25){drawFlow();lastDraw=t}
+ }
+ requestAnimationFrame(animate)
+}
+async function poll(){
+ try{
+  if(paused)return;
+  const res=await fetch('/state',{cache:'no-store',signal:AbortSignal.timeout(2300)});
+  if(!res.ok)throw Error(res.status);
+  const next=await res.json();if(paused)return;
+  if(pageV!==null&&next.page!==pageV){location.reload();return}
+  pageV=next.page;if(S&&(next.up<S.up||next.caps<S.caps)){frames=[];latest=null;phase=0;zoomKey=''}
+  S=next;lastOK=performance.now();
+  if(S.flow&&S.flow_age<4&&latest?.seq!==S.flow.seq){
+   latest=frameData(S.flow);
+   if(frames.length<4)frames.push(latest)
+   else if(document.hidden){frames.shift();frames.push(latest);phase=0}
+  }
+  update()
+ }catch(e){status();console.warn(e)}
+ finally{setTimeout(poll,paused?300:180)}
+}
+requestAnimationFrame(animate);poll();
+</script>
+</body>
+</html>

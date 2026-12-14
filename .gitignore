@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+*.py[cod]
+*.iq
+*.fc32
+*.npy
+zed/buffers/*.bin
+zed/buffers/*.json
+*.jou
+.Xil/
+build/
+measurements/
