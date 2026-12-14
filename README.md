@@ -4,6 +4,12 @@
 
 Zicheng Chi, Xin Liu, Wei Wang, Yao Yao and Ting Zhu · ACM SIGCOMM 2020
 
+[![LScatter demonstration at 761 MHz](media/demo_teaser.gif)](https://xlstacklab.github.io/demo/lscatter/)
+
+**[Watch the hardware demo (3:41)](https://xlstacklab.github.io/demo/lscatter/)** · [Download MP4](https://raw.githubusercontent.com/xlstacklab/20SIGCOMM_LScatter/main/media/demo.mp4) · [English captions](media/demo.en.vtt)
+
+Can a low-power tag send data anytime, anywhere? The video follows an LTE signal from the base station to the tag and receiver. It shows how the tag finds its timing, how it modulates the reflection and how the receiver recovers the bits. The final measurement comes from a separate 100 ms capture.
+
 LScatter sends a tag's data by rotating the phase of a reflected LTE downlink. This repository contains our hardware reproduction and receiver extensions. The prototype uses a digital synchronization circuit on a ZedBoard and adds interference cancellation and low-density parity-check (LDPC) coding.
 
 ```text
