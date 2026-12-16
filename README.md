@@ -152,7 +152,9 @@ The full-frame test counts delivered payload bits over the scheduled airtime. It
 
 A separate power check runs before bit decisions. It compares residual power in the unmodulated parts of each symbol to a median reference at the same symbol position. A packet is flagged when one value exceeds four times the reference or three consecutive values exceed 1.5 times their references. This test identifies outliers without attributing them to a particular transmitter. The receiver reports exclusions and misses separately. `delivered_mbps` includes all scheduled time. `clean_mbps` omits the flagged intervals.
 
-The upstream srsRAN and Analog Devices HDL projects retain their respective licenses. This repository includes the project-specific changes, the tag and receiver code, and the offline checks. It omits recorded data, board images and vendor source trees.
+## License
+
+This repository is released under the MIT License. See [LICENSE](LICENSE). The upstream srsRAN and Analog Devices HDL projects retain their respective licenses. This repository includes the project-specific changes, the tag and receiver code, and the offline checks. It omits recorded data, board images and vendor source trees.
 
 ---
 
@@ -308,4 +310,6 @@ python b210/live/lsc_live.py --no-tag --fsrc 761e6 --ant TX/RX --gain 21 \
 
 比特判决之前还有一项独立的功率检查：把每个符号中未调制部分的残余功率，和同一符号位置的中位数参考比较。只要一个值超过参考的 4 倍，或者连续三个值超过各自参考的 1.5 倍，这个包就被标记。这项检查只找出异常值，不判断是哪台发射机造成的。接收端把被排除的和漏掉的分开报告。`delivered_mbps` 包括全部排定的时间，`clean_mbps` 不算被标记的区间。
 
-上游的 srsRAN 和 Analog Devices HDL 项目保留各自的许可证。本仓库包含项目专用的改动、标签和接收端代码，以及离线检查；不包含录制的数据、板子镜像和厂商的源代码树。
+## 许可证
+
+本仓库使用 MIT License 发布。详见 [LICENSE](LICENSE)。上游的 srsRAN 和 Analog Devices HDL 项目保留各自的许可证。本仓库包含项目专用的改动、标签和接收端代码，以及离线检查；不包含录制的数据、板子镜像和厂商的源代码树。
